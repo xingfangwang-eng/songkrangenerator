@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Songkran Generator</title>
+    <script src="https://cdn.tailwindcss.com" onerror="console.error('Failed to load Tailwind CSS:', this.src)"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet" onerror="console.error('Failed to load Font Awesome:', this.href)">
+    <link href="https://fonts.googleapis.com/css2?family=Itim&display=swap" rel="stylesheet" onerror="console.error('Failed to load Google Fonts:', this.href)">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#F97316',
+                        light: '#F3F4F6',
+                        dark: '#1F2937'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        thai: ['Itim', 'cursive']
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .card-shadow {
+                box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+            }
+        }
+    </style>
+</head>
+<body class="bg-light min-h-screen">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <!-- Header Section -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-primary text-shadow mb-2">Songkran Generator</h1>
+            <p class="text-gray-600 text-lg">Create your perfect Songkran festival poster</p>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-10">
+            <!-- Input Section -->
+            <div class="bg-white rounded-xl p-6 card-shadow">
+                <h2 class="text-xl font-semibold text-dark mb-4">Customize Your Poster</h2>
+                
+                <!-- Image Upload -->
+                <div class="mb-6">
+                    <label for="image-upload" class="block text-gray-700 font-medium mb-2">Upload Image</label>
+                    <div class="relative">
+                        <input type="file" id="image-upload" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <div class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-white flex items-center justify-between">
+                            <span id="file-name" class="text-gray-500">No file chosen</span>
+                            <span class="text-primary font-medium">Browse</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Text Input -->
+                <div class="mb-6">
+                    <label for="fan-message" class="block text-gray-700 font-medium mb-2">Fan Support Message</label>
+                    <textarea id="fan-message" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Write your support message here..."></textarea>
+                </div>
+            </div>
+
+            <!-- Canvas Preview -->
+            <div class="bg-white rounded-xl p-6 card-shadow flex flex-col items-center justify-center">
+                <h2 class="text-xl font-semibold text-dark mb-4">Preview</h2>
+                <div class="relative">
+                    <canvas id="preview-canvas" width="800" height="1000" class="max-w-full h-auto rounded-lg border border-gray-200"></canvas>
+                </div>
+            </div>
+        </main>
+
+        <!-- Footer Section -->
+        <footer class="flex flex-col gap-6">
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <div class="relative">
+                    <button id="preview-btn" class="px-8 py-3 bg-primary text-white rounded-full font-medium hover:bg-blue-600 transition-colors duration-300 shadow-md">
+                        Preview Poster
+                    </button>
+                    <div id="loading-indicator" class="hidden absolute inset-0 flex items-center justify-center bg-white bg-opacity-80 rounded-full">
+                        <div class="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    </div>
+                </div>
+                <button id="unlock-btn" class="px-8 py-3 bg-secondary text-white rounded-full font-medium hover:bg-orange-600 transition-colors duration-300 shadow-md">
+                    $1.99 Unlock Pro Songkran Pack
+                </button>
+            </div>
+            <div class="text-center">
+                <h3 class="text-sm text-gray-500 mb-2">Related Sites</h3>
+                <div id="sites-list" class="flex flex-wrap justify-center gap-4 text-xs text-gray-400"></div>
+            </div>
+            <div class="text-center text-xs text-gray-500">
+                Support: 457239850@qq.com
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        // Initialize canvas
+        const canvas = document.getElementById('preview-canvas');
+        const ctx = canvas.getContext('2d');
+        let uploadedImage = null;
+        let isPaid = false;
+
+        // Set default canvas background
+        function setDefaultCanvas() {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Add default text
+            ctx.fillStyle = '#3B82F6';
+            ctx.font = '48px Itim, cursive';
+            ctx.textAlign = 'center';
+            ctx.fillText('Songkran Festival', canvas.width / 2, 100);
+            
+            ctx.fillStyle = '#6B7280';
+            ctx.font = '24px Itim, cursive';
+            ctx.textAlign = 'center';
+            ctx.fillText('Upload an image and add your message', canvas.width / 2, 160);
+            
+            // Add watermark if not paid
+            if (!isPaid) {
+                addWatermark();
+            }
+        }
+
+        // Handle image upload
+        document.getElementById('image-upload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                // Update file name display
+                document.getElementById('file-name').textContent = file.name;
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = new Image();
+                    img.onload = function() {
+                        uploadedImage = img;
+                        updateCanvas();
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Update canvas when text changes
+        document.getElementById('fan-message').addEventListener('input', updateCanvas);
+
+        // Preview button functionality
+        document.getElementById('preview-btn').addEventListener('click', function() {
+            // Show loading indicator
+            const loadingIndicator = document.getElementById('loading-indicator');
+            loadingIndicator.classList.remove('hidden');
+            
+            // Simulate processing time
+            setTimeout(() => {
+                updateCanvas();
+                // Hide loading indicator
+                loadingIndicator.classList.add('hidden');
+            }, 500);
+        });
+        
+        // Unlock button functionality
+        document.getElementById('unlock-btn').addEventListener('click', function() {
+            if (!isPaid) {
+                // Simulate payment modal
+                if (confirm('Pay $1.99 to unlock the Pro Songkran Pack?\n\nThis will remove the watermark and give you unlimited generation rights.')) {
+                    // Simulate payment successful
+                    isPaid = true;
+                    
+                    // Update button text
+                    this.textContent = 'Download HD PNG';
+                    
+                    // Show success message
+                    alert('Unlocked! You now have unlimited generation rights.');
+                    
+                    // Re-render canvas without watermark
+                    updateCanvas();
+                }
+            } else {
+                // Download functionality
+                downloadCanvas();
+            }
+        });
+        
+        // Download canvas as PNG
+        function downloadCanvas() {
+            const link = document.createElement('a');
+            link.download = 'Songkran_Support.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        }
+
+        // Update canvas function
+        function updateCanvas() {
+            // Clear canvas
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw image if uploaded
+            if (uploadedImage) {
+                // Calculate aspect ratio to cover canvas (object-fit: cover effect)
+                const aspectRatio = uploadedImage.width / uploadedImage.height;
+                const canvasRatio = canvas.width / canvas.height;
+                
+                let drawWidth, drawHeight, offsetX, offsetY;
+                
+                if (aspectRatio > canvasRatio) {
+                    // Image is wider than canvas, cover vertically
+                    drawHeight = canvas.height;
+                    drawWidth = drawHeight * aspectRatio;
+                    offsetX = (canvas.width - drawWidth) / 2;
+                    offsetY = 0;
+                } else {
+                    // Image is taller than canvas, cover horizontally
+                    drawWidth = canvas.width;
+                    drawHeight = drawWidth / aspectRatio;
+                    offsetX = 0;
+                    offsetY = (canvas.height - drawHeight) / 2;
+                }
+                
+                ctx.drawImage(uploadedImage, offsetX, offsetY, drawWidth, drawHeight);
+                
+                // Add water splash effect
+                addWaterSplash();
+                
+                // Add blue gradient overlay
+                addBlueOverlay();
+            }
+            
+            // Add text overlay
+            const message = document.getElementById('fan-message').value;
+            if (message) {
+                // Add text with stroke for better visibility
+                ctx.font = 'bold 36px Itim, cursive';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // Wrap text
+                const words = message.split(' ');
+                const lines = [];
+                let currentLine = words[0];
+                
+                for (let i = 1; i < words.length; i++) {
+                    const testLine = currentLine + ' ' + words[i];
+                    const metrics = ctx.measureText(testLine);
+                    const testWidth = metrics.width;
+                    
+                    if (testWidth > canvas.width - 100) {
+                        lines.push(currentLine);
+                        currentLine = words[i];
+                    } else {
+                        currentLine = testLine;
+                    }
+                }
+                lines.push(currentLine);
+                
+                // Draw lines with stroke
+                lines.forEach((line, index) => {
+                    // Draw stroke
+                    ctx.strokeStyle = '#1F2937';
+                    ctx.lineWidth = 3;
+                    ctx.strokeText(line, canvas.width / 2, canvas.height - 150 + (index * 50));
+                    // Draw fill
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillText(line, canvas.width / 2, canvas.height - 150 + (index * 50));
+                });
+            }
+            
+            // Add Songkran theme elements
+            ctx.fillStyle = '#3B82F6';
+            ctx.font = '24px Itim, cursive';
+            ctx.textAlign = 'center';
+            ctx.fillText('Happy Songkran!', canvas.width / 2, 50);
+            
+            // Add Thai traditional patterns at corners
+            addThaiPatterns();
+            
+            // Add watermark if no image uploaded or in default state and not paid
+            if (!uploadedImage && !isPaid) {
+                addWatermark();
+            }
+        }
+        
+        // Add water splash effect
+        function addWaterSplash() {
+            for (let i = 0; i < 30; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = Math.random() * 15 + 5;
+                const alpha = Math.random() * 0.5 + 0.2;
+                
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.fill();
+            }
+            
+            // Add larger water droplets
+            for (let i = 0; i < 10; i++) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height;
+                const size = Math.random() * 25 + 10;
+                const alpha = Math.random() * 0.3 + 0.1;
+                
+                ctx.beginPath();
+                ctx.arc(x, y, size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(59, 130, 246, ${alpha})`;
+                ctx.fill();
+            }
+        }
+        
+        // Add blue gradient overlay
+        function addBlueOverlay() {
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, 'rgba(59, 130, 246, 0.1)');
+            gradient.addColorStop(1, 'rgba(59, 130, 246, 0.3)');
+            
+            ctx.globalCompositeOperation = 'overlay';
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.globalCompositeOperation = 'source-over';
+        }
+        
+        // Add Thai traditional patterns at corners
+        function addThaiPatterns() {
+            const patternSize = 80;
+            const patternColor = '#3B82F6';
+            
+            // Top-left corner
+            drawThaiPattern(40, 40, patternSize, patternColor);
+            // Top-right corner
+            drawThaiPattern(canvas.width - 40, 40, patternSize, patternColor);
+            // Bottom-left corner
+            drawThaiPattern(40, canvas.height - 40, patternSize, patternColor);
+            // Bottom-right corner
+            drawThaiPattern(canvas.width - 40, canvas.height - 40, patternSize, patternColor);
+        }
+        
+        // Draw Thai pattern
+        function drawThaiPattern(x, y, size, color) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(size / 100, size / 100);
+            
+            // Draw a simple Thai-inspired geometric pattern
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            
+            // Outer circle
+            ctx.beginPath();
+            ctx.arc(0, 0, 40, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // Inner circle
+            ctx.beginPath();
+            ctx.arc(0, 0, 20, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // Four petal-like shapes
+            for (let i = 0; i < 4; i++) {
+                ctx.save();
+                ctx.rotate((Math.PI / 2) * i);
+                
+                // Petal shape
+                ctx.beginPath();
+                ctx.moveTo(0, -30);
+                ctx.lineTo(15, -15);
+                ctx.lineTo(0, 0);
+                ctx.lineTo(-15, -15);
+                ctx.closePath();
+                ctx.fillStyle = color;
+                ctx.fill();
+                
+                ctx.restore();
+            }
+            
+            ctx.restore();
+        }
+        
+        // Add watermark function
+        function addWatermark() {
+            ctx.save();
+            ctx.globalAlpha = 0.1;
+            ctx.font = 'bold 120px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#3B82F6';
+            
+            // Rotate watermark
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(-Math.PI / 4);
+            ctx.fillText('WATERMARK', 0, 0);
+            ctx.restore();
+        }
+
+        // Initialize default canvas
+        setDefaultCanvas();
+        
+        // Load and display random sites
+        async function loadRandomSites() {
+            try {
+                const response = await fetch('./public/sites.json');
+                if (!response.ok) {
+                    throw new Error('Failed to load sites');
+                }
+                const sites = await response.json();
+                
+                // Shuffle sites
+                const shuffledSites = sites.sort(() => Math.random() - 0.5);
+                
+                // Select first 5 sites
+                const selectedSites = shuffledSites.slice(0, 5);
+                
+                // Display sites
+                const sitesList = document.getElementById('sites-list');
+                sitesList.innerHTML = '';
+                
+                selectedSites.forEach(site => {
+                    const siteElement = document.createElement('a');
+                    siteElement.href = site.url;
+                    siteElement.target = '_blank';
+                    siteElement.rel = 'noopener noreferrer';
+                    siteElement.textContent = site.name;
+                    siteElement.classList.add('hover:text-primary', 'transition-colors');
+                    sitesList.appendChild(siteElement);
+                });
+            } catch (error) {
+                console.error('Error loading sites:', error);
+                const sitesList = document.getElementById('sites-list');
+                sitesList.textContent = 'Failed to load related sites';
+            }
+        }
+        
+        // Load sites when page loads
+        loadRandomSites();
+    </script>
+</body>
+</html>
